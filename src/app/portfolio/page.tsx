@@ -1,9 +1,37 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { ExternalLink, CheckCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+
+const ImageSlider = ({ images, title }: { images: string[], title: string }) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  
+  useEffect(() => {
+    if (images.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % images.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [images.length]);
+
+  return (
+    <>
+      {images.map((img, i) => (
+        <Image 
+          key={i}
+          src={img} 
+          alt={title} 
+          fill 
+          sizes="(max-width: 768px) 100vw, 33vw"
+          className={`object-cover transition-all duration-1000 ${i === currentIndex ? 'opacity-90 group-hover/img:opacity-100 group-hover/img:scale-105 z-10' : 'opacity-0 z-0'}`}
+        />
+      ))}
+    </>
+  );
+};
 
 export default function PortfolioPage() {
   const { language, dir } = useLanguage();
@@ -32,10 +60,37 @@ export default function PortfolioPage() {
     }
   ];
 
-  const placeholders = [
-    { title: "Restaurant Ariana", cat: language === 'fa' ? "وب‌سایت" : "Websites" },
-    { title: "Noor Clinic", cat: language === 'fa' ? "برندینگ" : "Branding" },
-    { title: "Pamir Travel Agency", cat: language === 'fa' ? "وب‌سایت" : "Websites" }
+  const otherProjects = [
+    {
+      title: language === 'fa' ? "Alghani Bakers — سیستم و وب‌سایت" : "Alghani Bakers — Website & Ordering System",
+      category: language === 'fa' ? "وب‌سایت فروشگاهی" : "E-commerce Website",
+      desc: language === 'fa'
+        ? "یک وب‌سایت فروشگاهی کامل برای نانوایی و شیرینی‌پزی الغنی، شامل نمایش محصولات، سفارش آنلاین و مدیریت سفارشات مشتریان."
+        : "A complete e-commerce website for Alghani Bakers, featuring a product showcase, online ordering, and customer order management.",
+      images: ["/images/alghani1.png", "/images/alghani2.png", "/images/alghani3.png"],
+      link: "https://www.alghanibakers.com",
+      hasLink: true
+    },
+    {
+      title: language === 'fa' ? "DM Battery House — سیستم مدیریت انبار و فروش" : "DM Battery House — Inventory & POS System",
+      category: language === 'fa' ? "سیستم مدیریت، انبارداری و POS" : "Management, Inventory & POS System",
+      desc: language === 'fa'
+        ? "یک سیستم تحت وب برای مدیریت انبار، ثبت فروش و کنترل موجودی فروشگاه باتری DM، با داشبورد کامل گزارش‌گیری."
+        : "A web-based system for DM Battery House to manage inventory, record sales, and track stock, with a full reporting dashboard.",
+      images: ["/images/dm2.png", "/images/dm3.png", "/images/dm4.png"],
+      link: "https://dmbatteryhouse.netlify.app/",
+      hasLink: true
+    },
+    {
+      title: language === 'fa' ? "سیستم POS دسکتاپ" : "Desktop POS System",
+      category: language === 'fa' ? "اپلیکیشن دسکتاپ" : "Desktop Application",
+      desc: language === 'fa'
+        ? "یک اپلیکیشن دسکتاپ POS ساخته‌شده با .NET Framework برای مدیریت فروش، موجودی و مشتریان در محیط ویندوز."
+        : "A desktop POS application built with .NET Framework for managing sales, inventory, and customers in a Windows environment.",
+      images: ["/images/pos1.png", "/images/pos2.png", "/images/pos3.png"],
+      link: "",
+      hasLink: false
+    }
   ];
 
   return (
@@ -118,24 +173,37 @@ export default function PortfolioPage() {
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold mb-8 sm:mb-10 text-center">{language === 'fa' ? "سایر پروژه‌ها" : "Other Projects"}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-            {placeholders.map((p, i) => (
+            {otherProjects.map((p, i) => (
               <motion.div 
                 key={i}
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: i * 0.1 }}
-                className="glass rounded-2xl p-6 group cursor-pointer hover:border-gold/30 transition-colors"
+                className="glass rounded-2xl p-6 group cursor-pointer hover:border-gold/30 transition-colors flex flex-col"
               >
-                <div className="aspect-video bg-navy-800 rounded-xl mb-6 relative overflow-hidden flex items-center justify-center border border-white/5 group-hover:shadow-[0_0_20px_rgba(212,175,55,0.2)] transition-shadow">
-                  {/* Abstract 3D placeholder visual */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-navy-700 to-navy-900 opacity-50 group-hover:scale-110 transition-transform duration-700"></div>
-                  <div className="w-16 h-16 rounded-full border-2 border-gold/30 absolute animate-pulse"></div>
-                  <div className="w-24 h-24 rounded-full border border-gold/10 absolute rotate-45"></div>
-                  <span className="relative z-10 text-white/30 font-medium tracking-widest uppercase text-sm">NEXO WORK</span>
+                <div className="aspect-video bg-navy-800 rounded-xl mb-6 relative overflow-hidden flex items-center justify-center border border-white/5 group-hover:shadow-[0_0_20px_rgba(212,175,55,0.2)] transition-shadow group/img">
+                  <ImageSlider images={p.images} title={p.title} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-900/80 to-transparent opacity-60 pointer-events-none z-20"></div>
                 </div>
-                <span className="text-gold text-xs font-bold uppercase tracking-wider mb-2 block">{p.cat}</span>
-                <h3 className="text-xl font-bold">{p.title}</h3>
+                <span className="text-gold text-xs font-bold uppercase tracking-wider mb-2 block">{p.category}</span>
+                <h3 className="text-xl font-bold mb-3">{p.title}</h3>
+                <p className="text-white/60 text-sm leading-relaxed mb-6 flex-grow">{p.desc}</p>
+                {p.hasLink ? (
+                  <a 
+                    href={p.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-gold hover:bg-gold/10 transition-all text-white hover:text-gold group/btn text-xs sm:text-sm w-fit mt-auto"
+                  >
+                    {language === 'fa' ? "مشاهده پروژه" : "View Project"}
+                    <ExternalLink size={14} />
+                  </a>
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 text-white/50 bg-white/5 text-xs sm:text-sm w-fit cursor-default mt-auto">
+                    {language === 'fa' ? "اپلیکیشن دسکتاپ" : "Desktop App"}
+                  </div>
+                )}
               </motion.div>
             ))}
           </div>
