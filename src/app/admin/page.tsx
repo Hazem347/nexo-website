@@ -222,17 +222,30 @@ export default function AdminDashboardPage() {
     <div dir="ltr" className="min-h-screen bg-[#060D1A] text-white flex">
       {/* Top-Right Animated Toast */}
       <AnimatePresence>
-        {toastMsg && (
-          <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 40 }}
-            className="fixed top-5 right-5 z-[100] rounded-xl border border-[#EAB308]/40 bg-[#0A1324] px-4 py-3 shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-white"
-          >
-            <CheckCircle2 size={16} className="text-[#EAB308] shrink-0" />
-            <span>{toastMsg}</span>
-          </motion.div>
-        )}
+        {toastMsg && (() => {
+          const isErr =
+            toastMsg.startsWith("Error:") ||
+            toastMsg.startsWith("Update failed:") ||
+            toastMsg.startsWith("Delete failed:");
+          return (
+            <motion.div
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 40 }}
+              className={`fixed top-5 right-5 z-[100] rounded-xl px-4 py-3 shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-white border ${
+                isErr
+                  ? "border-red-500/50 bg-[#1B0B12]"
+                  : "border-[#EAB308]/40 bg-[#0A1324]"
+              }`}
+            >
+              <CheckCircle2
+                size={16}
+                className={isErr ? "text-red-400 shrink-0" : "text-[#EAB308] shrink-0"}
+              />
+              <span>{toastMsg}</span>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
 
       {/* Desktop Sidebar */}

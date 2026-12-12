@@ -2,41 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-
-const ImageSlider = ({ images, title }: { images: string[]; title: string }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-
-  useEffect(() => {
-    if (images.length <= 1) return;
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % images.length);
-    }, 3500);
-    return () => clearInterval(interval);
-  }, [images.length]);
-
-  return (
-    <>
-      {images.map((img, i) => (
-        <Image
-          key={i}
-          src={img}
-          alt={title}
-          fill
-          sizes="(max-width: 768px) 100vw, 50vw"
-          className={`object-cover transition-all duration-700 ${
-            i === currentIndex
-              ? "opacity-95 group-hover/img:opacity-100 group-hover/img:scale-[1.03] z-10"
-              : "opacity-0 z-0"
-          }`}
-        />
-      ))}
-    </>
-  );
-};
+import {
+  supabase,
+  isSupabaseConfigured,
+  PortfolioProject,
+} from "@/lib/supabase";
+import PortfolioMediaSlideshow from "@/components/portfolio/PortfolioMediaSlideshow";
 
 const TiltCard = ({
   children,
@@ -80,8 +54,35 @@ const TiltCard = ({
 
 export default function FeaturedWork() {
   const { language, dir } = useLanguage();
+  const [dbProjects, setDbProjects] = useState<PortfolioProject[]>([]);
 
-  const works = [
+  useEffect(() => {
+    let active = true;
+    async function loadFeatured() {
+      if (!isSupabaseConfigured || !supabase) return;
+      try {
+        const { data, error } = await supabase
+          .from("portfolio_projects")
+          .select("*")
+          .eq("status", "published")
+          .order("display_order", { ascending: true });
+
+        if (!error && data && data.length > 0 && active) {
+          const rows = data as PortfolioProject[];
+          const starred = rows.filter((r) => r.is_featured);
+          setDbProjects(starred.length > 0 ? starred : rows);
+        }
+      } catch {
+        // Fallback to static works
+      }
+    }
+    void loadFeatured();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const staticWorks = [
     {
       title:
         language === "fa" ? (
@@ -203,6 +204,33 @@ export default function FeaturedWork() {
     },
   ];
 
+  const works =
+    dbProjects.length > 0
+      ? dbProjects.map((proj, idx) => {
+          const imgs = [
+            ...(proj.cover_image_url ? [proj.cover_image_url] : []),
+            ...(proj.gallery_urls || []),
+          ];
+          const titleText =
+            language === "fa"
+              ? proj.title_fa || proj.title_en
+              : proj.title_en || proj.title_fa;
+          return {
+            title: titleText,
+            altTitle: proj.title_en || proj.title_fa,
+            category: proj.category,
+            desc:
+              language === "fa"
+                ? proj.summary_fa || proj.summary_en
+                : proj.summary_en || proj.summary_fa,
+            images: imgs.length > 0 ? imgs : ["/images/1.jpg"],
+            link: proj.live_url || "/portfolio",
+            hasLink: true,
+            reverse: idx % 2 !== 0,
+          };
+        })
+      : staticWorks;
+
   return (
     <section className="py-16 md:py-24 bg-navy-900 relative z-10 overflow-hidden border-b border-white/[0.06]">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
@@ -289,11 +317,12 @@ export default function FeaturedWork() {
                 } items-center gap-6 lg:gap-10`}
               >
                 <div className="w-full lg:w-1/2 perspective-[2000px]">
-                  <TiltCard className="aspect-[4/3] group/tilt cursor-pointer p-2">
-                    <div className="relative w-full h-full rounded-xl overflow-hidden bg-navy-900 group/img">
-                      <ImageSlider images={work.images} title={work.altTitle} />
-                      <div className="absolute inset-0 bg-gradient-to-t from-navy-900/70 to-transparent opacity-50 pointer-events-none" />
-                    </div>
+                  <TiltCard className="p-1.5">
+                    <PortfolioMediaSlideshow
+                      coverUrl={work.images[0]}
+                      galleryUrls={work.images.slice(1)}
+                      title={work.altTitle}
+                    />
                   </TiltCard>
                 </div>
 

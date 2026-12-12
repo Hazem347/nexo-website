@@ -11,12 +11,14 @@ import {
   Loader2,
   ArrowUp,
   ArrowDown,
+  Download,
 } from "lucide-react";
 import {
   PortfolioCategory,
   PortfolioProject,
   supabase,
 } from "@/lib/supabase";
+import { LEGACY_PORTFOLIO_PROJECTS } from "@/lib/legacyPortfolio";
 import CloudinaryUploader from "@/components/admin/CloudinaryUploader";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 
@@ -57,6 +59,29 @@ export default function PortfolioTab({
   const [videoUrl, setVideoUrl] = useState("");
   const [displayOrder, setDisplayOrder] = useState(0);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [importingLegacy, setImportingLegacy] = useState(false);
+
+  const missingLegacy = LEGACY_PORTFOLIO_PROJECTS.filter(
+    (leg) => !projects.some((p) => p.slug === leg.slug)
+  );
+
+  const handleImportLegacy = async () => {
+    if (!supabase || missingLegacy.length === 0) return;
+    setImportingLegacy(true);
+    try {
+      const { error } = await supabase
+        .from("portfolio_projects")
+        .insert(missingLegacy);
+      if (error) {
+        onToast?.(`Error: ${error.message}`);
+        return;
+      }
+      await onRefresh();
+      onToast?.(`Imported ${missingLegacy.length} legacy portfolio projects.`);
+    } finally {
+      setImportingLegacy(false);
+    }
+  };
 
   const openNew = () => {
     setEditingId(null);
@@ -105,12 +130,20 @@ export default function PortfolioTab({
     if (!supabase || !titleEn.trim()) return;
     setSaving(true);
     try {
-      const cleanSlug =
-        slug.trim() ||
-        titleEn
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "");
+      const baseSlug =
+        (slug.trim() ||
+          titleEn
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")) ||
+        `project-${Date.now()}`;
+
+      const slugExists = projects.some(
+        (p) => p.slug === baseSlug && p.id !== editingId
+      );
+      const cleanSlug = slugExists
+        ? `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`
+        : baseSlug;
 
       const techArray = techStack
         .split(",")
@@ -135,17 +168,26 @@ export default function PortfolioTab({
         status: "published",
       };
 
-      if (editingId) {
-        await supabase
-          .from("portfolio_projects")
-          .update(payload)
-          .eq("id", editingId);
-      } else {
-        await supabase.from("portfolio_projects").insert(payload);
+      const { error: dbError } = editingId
+        ? await supabase
+            .from("portfolio_projects")
+            .update(payload)
+            .eq("id", editingId)
+        : await supabase.from("portfolio_projects").insert([payload]);
+
+      if (dbError) {
+        onToast?.(`Error: ${dbError.message}`);
+        return;
       }
+
       await onRefresh();
-      onToast?.(editingId ? "Portfolio project updated." : "Portfolio project created.");
+      onToast?.(
+        editingId ? "Portfolio project updated." : "Portfolio project created."
+      );
       setModalOpen(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save project";
+      onToast?.(`Error: ${msg}`);
     } finally {
       setSaving(false);
     }
@@ -153,45 +195,81 @@ export default function PortfolioTab({
 
   const toggleFeatured = async (p: PortfolioProject) => {
     if (!supabase) return;
-    await supabase
+    const { error } = await supabase
       .from("portfolio_projects")
       .update({ is_featured: !p.is_featured })
       .eq("id", p.id);
+    if (error) {
+      onToast?.(`Error: ${error.message}`);
+      return;
+    }
     await onRefresh();
-    onToast?.("Updated featured status.");
+    onToast?.(
+      !p.is_featured
+        ? "Project starred for Homepage Featured Work."
+        : "Removed from Homepage Featured Work."
+    );
   };
 
   const bumpOrder = async (p: PortfolioProject, delta: number) => {
     if (!supabase) return;
-    await supabase
+    const { error } = await supabase
       .from("portfolio_projects")
       .update({ display_order: (p.display_order || 0) + delta })
       .eq("id", p.id);
+    if (error) {
+      onToast?.(`Error: ${error.message}`);
+      return;
+    }
     await onRefresh();
   };
 
   const handleDelete = async (id: string) => {
     if (!supabase) return;
     if (!window.confirm("Delete this portfolio project?")) return;
-    await supabase.from("portfolio_projects").delete().eq("id", id);
+    const { error } = await supabase
+      .from("portfolio_projects")
+      .delete()
+      .eq("id", id);
+    if (error) {
+      onToast?.(`Error: ${error.message}`);
+      return;
+    }
     await onRefresh();
     onToast?.("Portfolio project deleted.");
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs sm:text-sm text-white/60">
           Manage live portfolio projects synced to the public website.
         </p>
-        <button
-          type="button"
-          onClick={openNew}
-          className="h-10 px-4 rounded-lg bg-[#EAB308] text-[#060D1A] font-bold text-xs sm:text-sm hover:bg-[#facc15] inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Plus size={16} />
-          <span>New Project</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {missingLegacy.length > 0 && (
+            <button
+              type="button"
+              disabled={importingLegacy}
+              onClick={() => void handleImportLegacy()}
+              className="h-10 px-4 rounded-lg border border-[#EAB308]/40 bg-[#EAB308]/10 text-[#EAB308] font-semibold text-xs sm:text-sm hover:bg-[#EAB308]/20 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {importingLegacy ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Download size={15} />
+              )}
+              <span>Import Legacy Projects ({missingLegacy.length})</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openNew}
+            className="h-10 px-4 rounded-lg bg-[#EAB308] text-[#060D1A] font-bold text-xs sm:text-sm hover:bg-[#facc15] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus size={16} />
+            <span>New Project</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
