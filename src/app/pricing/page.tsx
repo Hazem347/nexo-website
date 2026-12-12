@@ -88,7 +88,7 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
-    <div className="pt-28 md:pt-36 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
+    <div className="pt-12 md:pt-16 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
         <div className="text-center mb-16 max-w-3xl mx-auto">
           <motion.h1

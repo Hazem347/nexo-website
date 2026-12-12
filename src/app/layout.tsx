@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { Outfit, Vazirmatn } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { SiteContentProvider } from "@/context/SiteContentContext";
 import LenisProvider from "@/components/providers/LenisProvider";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
-import FloatingWhatsApp from "@/components/ui/FloatingWhatsApp";
-import ScrollProgress from "@/components/ui/ScrollProgress";
+import PublicShell from "@/components/layout/PublicShell";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 const vazirmatn = Vazirmatn({ subsets: ["arabic"], variable: "--font-vazirmatn" });
@@ -66,13 +64,11 @@ export default function RootLayout({
         className={`${outfit.variable} ${vazirmatn.variable} font-sans bg-[var(--background)] text-[var(--foreground)] min-h-screen flex flex-col antialiased selection:bg-gold/30 selection:text-white overflow-x-hidden`}
       >
         <LanguageProvider>
-          <LenisProvider>
-            <ScrollProgress />
-            <Header />
-            <main className="flex-grow">{children}</main>
-            <Footer />
-            <FloatingWhatsApp />
-          </LenisProvider>
+          <SiteContentProvider>
+            <LenisProvider>
+              <PublicShell>{children}</PublicShell>
+            </LenisProvider>
+          </SiteContentProvider>
         </LanguageProvider>
       </body>
     </html>

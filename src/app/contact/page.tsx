@@ -4,10 +4,25 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { MessageCircle, Mail, MapPin, Send, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteContent } from "@/context/SiteContentContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function ContactPage() {
   const { language, dir } = useLanguage();
+  const { getContent } = useSiteContent();
+  const whatsappDisplay = getContent(
+    "contact_whatsapp",
+    language,
+    "+92 329 033 5528",
+    "+92 329 033 5528"
+  );
+  const whatsappClean = whatsappDisplay.replace(/[^\d]/g, "") || "923290335528";
+  const emailDisplay = getContent(
+    "contact_email",
+    language,
+    "nexoservices.info@gmail.com",
+    "nexoservices.info@gmail.com"
+  );
 
   const [fullName, setFullName] = useState("");
   const [businessType, setBusinessType] = useState("");
@@ -68,12 +83,12 @@ export default function ContactPage() {
             businessType.trim() || "Not specified"
           }\nService Needed: ${serviceLabel}\nMessage:\n${message.trim()}`;
 
-    const waUrl = `https://wa.me/923290335528?text=${encodeURIComponent(text)}`;
+    const waUrl = `https://wa.me/${whatsappClean}?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
-    <div className="pt-28 md:pt-36 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
+    <div className="pt-12 md:pt-16 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
         <div className="text-center mb-14 max-w-2xl mx-auto">
           <motion.h1
@@ -113,7 +128,7 @@ export default function ContactPage() {
 
                 <div className="space-y-4 mb-10">
                   <a
-                    href="https://wa.me/923290335528"
+                    href={`https://wa.me/${whatsappClean}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-4 p-4 rounded-2xl bg-navy-900/90 hover:border-gold/60 border border-gold/30 transition-colors group"
@@ -129,7 +144,7 @@ export default function ContactPage() {
                         dir="ltr"
                         className="text-white/75 text-sm font-mono tabular-nums"
                       >
-                        +92 329 033 5528
+                        {whatsappDisplay}
                       </p>
                     </div>
                   </a>
@@ -140,10 +155,10 @@ export default function ContactPage() {
                 <div className="flex items-center gap-3.5">
                   <Mail className="text-gold w-5 h-5 shrink-0" />
                   <a
-                    href="mailto:nexoservices.info@gmail.com"
+                    href={`mailto:${emailDisplay}`}
                     className="text-white/80 hover:text-gold transition-colors text-sm sm:text-base break-all"
                   >
-                    nexoservices.info@gmail.com
+                    {emailDisplay}
                   </a>
                 </div>
                 <div className="flex items-center gap-3.5">

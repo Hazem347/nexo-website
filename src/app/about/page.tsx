@@ -56,7 +56,7 @@ export default function AboutPage() {
         ];
 
   return (
-    <div className="pt-28 md:pt-36 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
+    <div className="pt-12 md:pt-16 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
         {/* Story Section */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center mb-20 md:mb-28">

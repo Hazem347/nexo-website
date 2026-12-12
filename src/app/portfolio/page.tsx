@@ -5,6 +5,11 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { ExternalLink, CheckCircle, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  supabase,
+  isSupabaseConfigured,
+  PortfolioProject,
+} from "@/lib/supabase";
 
 const ImageSlider = ({ images, title }: { images: string[]; title: string }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -39,6 +44,29 @@ const ImageSlider = ({ images, title }: { images: string[]; title: string }) => 
 
 export default function PortfolioPage() {
   const { language, dir } = useLanguage();
+  const [dynamicProjects, setDynamicProjects] = useState<PortfolioProject[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPortfolio() {
+      if (!isSupabaseConfigured || !supabase) return;
+      try {
+        const { data, error } = await supabase
+          .from("portfolio_projects")
+          .select("*")
+          .order("display_order", { ascending: true });
+        if (!error && data && data.length > 0 && active) {
+          setDynamicProjects(data as PortfolioProject[]);
+        }
+      } catch {
+        // Fallback to static projects
+      }
+    }
+    void loadPortfolio();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const caseStudies = [
     {
@@ -147,7 +175,7 @@ export default function PortfolioPage() {
   ];
 
   return (
-    <div className="pt-28 md:pt-36 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
+    <div className="pt-12 md:pt-16 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
         <div className="max-w-3xl mb-14 md:mb-20">
           <motion.h1
@@ -244,6 +272,86 @@ export default function PortfolioPage() {
             </motion.div>
           ))}
         </div>
+
+        {/* Dynamic Supabase Portfolio Projects (if populated in Admin) */}
+        {dynamicProjects.length > 0 && (
+          <div className="mb-16 md:mb-24">
+            <h2 className="text-2xl sm:text-3xl font-bold mb-8 text-white">
+              {language === "fa" ? "پروژه‌های ثبت‌شده" : "Published Projects"}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {dynamicProjects.map((proj) => {
+                const imgs = [
+                  ...(proj.cover_image_url ? [proj.cover_image_url] : []),
+                  ...(proj.gallery_urls || []),
+                ];
+                const tags = Array.isArray(proj.tech_stack)
+                  ? proj.tech_stack
+                  : typeof proj.tech_stack === "string"
+                  ? proj.tech_stack.split(",").map((s) => s.trim()).filter(Boolean)
+                  : [];
+
+                return (
+                  <div
+                    key={proj.id}
+                    className="rounded-2xl border border-white/[0.08] bg-navy-800/75 p-6 flex flex-col justify-between"
+                  >
+                    <div>
+                      {imgs.length > 0 && (
+                        <div className="aspect-video bg-navy-900 rounded-xl mb-5 relative overflow-hidden border border-white/[0.06] group/img">
+                          <ImageSlider
+                            images={imgs}
+                            title={
+                              language === "fa" ? proj.title_fa : proj.title_en
+                            }
+                          />
+                        </div>
+                      )}
+                      <span className="text-gold text-xs font-medium mb-2 block">
+                        {proj.category}
+                      </span>
+                      <h3 className="text-lg font-bold mb-2 text-white">
+                        {language === "fa" ? proj.title_fa : proj.title_en}
+                      </h3>
+                      <p className="text-white/60 text-sm leading-relaxed mb-4">
+                        {language === "fa" ? proj.summary_fa : proj.summary_en}
+                      </p>
+                      {tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mb-5">
+                          {tags.map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="text-[11px] px-2 py-0.5 rounded bg-navy-900 border border-white/10 text-white/70"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {proj.live_url && (
+                      <a
+                        href={proj.live_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 bg-navy-900 hover:border-gold text-white hover:text-gold transition-colors text-xs sm:text-sm w-fit mt-auto"
+                      >
+                        <span>
+                          {language === "fa" ? "مشاهده پروژه" : "View Project"}
+                        </span>
+                        <ArrowUpRight
+                          size={14}
+                          className={dir === "rtl" ? "-rotate-90" : ""}
+                        />
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Other Projects */}
         <div>

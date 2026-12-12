@@ -261,8 +261,8 @@ export default function OpportunitiesPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc("track_application", {
-        p_code: trackCode.trim().toUpperCase(),
+      const { data, error } = await supabase.rpc("track_nexo_application", {
+        p_tracking_code: trackCode.trim().toUpperCase(),
         p_phone: trackPhone.trim(),
       });
 
@@ -323,18 +323,28 @@ export default function OpportunitiesPage() {
     paid: { fa: "دارای معاش", en: "Paid" },
   };
 
-  const stageOrder: ApplicationStage[] = [
+  const stageOrder = [
     "received",
-    "document_review",
+    "reviewing",
     "submitted",
-    "final_decision",
-  ];
+    "interview",
+    "approved",
+  ] as const;
 
-  const stageLabels: Record<ApplicationStage, { fa: string; en: string }> = {
+  const stageLabels: Record<string, { fa: string; en: string }> = {
     received: { fa: "دریافت شد", en: "Received" },
-    document_review: { fa: "بررسی اسناد", en: "Document Review" },
+    reviewing: { fa: "بررسی اسناد", en: "Reviewing" },
     submitted: { fa: "ثبت‌نام پورتال", en: "Submitted" },
-    final_decision: { fa: "نتیجه نهایی", en: "Final Decision" },
+    interview: { fa: "مصاحبه", en: "Interview" },
+    approved: { fa: "تأیید / پذیرش", en: "Approved" },
+    rejected: { fa: "رد شده", en: "Rejected" },
+  };
+
+  const normalizeStatusKey = (raw?: string | null): string => {
+    const s = (raw || "received").toLowerCase().trim();
+    if (s === "document_review") return "reviewing";
+    if (s === "final_decision") return "approved";
+    return s;
   };
 
   const filterTabs: {
@@ -389,7 +399,7 @@ export default function OpportunitiesPage() {
   };
 
   return (
-    <div className="pt-28 sm:pt-32 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen">
+    <div className="pt-10 sm:pt-14 pb-20 md:pb-28 relative z-10 bg-navy-900 bg-grid-architectural min-h-screen overflow-x-hidden">
       <div className="container mx-auto px-4 sm:px-6 md:px-12">
         {/* Editorial Split Hero + Compact Desk Tracker */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start mb-12 md:mb-14">
@@ -435,7 +445,7 @@ export default function OpportunitiesPage() {
                     placeholder={
                       language === "fa" ? "کد پیگیری (NX-48291)" : "Tracking Code"
                     }
-                    className="h-10 bg-navy-900 border border-white/15 rounded-lg px-3 text-white text-sm text-start outline-none focus:border-gold transition-colors tabular-nums"
+                    className="min-h-[44px] h-11 bg-navy-900 border border-white/15 rounded-lg px-3 text-white text-base sm:text-sm text-start outline-none focus:border-gold transition-colors tabular-nums"
                   />
                   <input
                     type="tel"
@@ -445,13 +455,13 @@ export default function OpportunitiesPage() {
                     placeholder={
                       language === "fa" ? "شماره تماس" : "Phone Number"
                     }
-                    className="h-10 bg-navy-900 border border-white/15 rounded-lg px-3 text-white text-sm text-start outline-none focus:border-gold transition-colors tabular-nums"
+                    className="min-h-[44px] h-11 bg-navy-900 border border-white/15 rounded-lg px-3 text-white text-base sm:text-sm text-start outline-none focus:border-gold transition-colors tabular-nums"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={trackingLoading}
-                  className="w-full h-10 rounded-lg bg-gold text-navy-900 font-bold text-sm hover:bg-gold-400 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[44px] h-11 rounded-lg bg-gold text-navy-900 font-bold text-sm hover:bg-gold-400 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {trackingLoading && (
                     <Loader2 size={15} className="animate-spin" />
@@ -472,63 +482,93 @@ export default function OpportunitiesPage() {
                 </div>
               )}
 
-              {trackResult && (
-                <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
-                  <div className="text-start">
-                    <p className="text-xs text-white/55">
-                      {trackResult.full_name} •{" "}
-                      <bdi dir="ltr" className="font-mono text-gold">
-                        {trackResult.tracking_code}
-                      </bdi>
-                    </p>
-                    <p className="text-sm font-bold text-white mt-0.5">
-                      {language === "fa"
-                        ? trackResult.opportunity_title_fa
-                        : trackResult.opportunity_title_en}
-                    </p>
-                  </div>
+              {trackResult && (() => {
+                const activeKey = normalizeStatusKey(
+                  trackResult.status || trackResult.stage
+                );
+                const isRejected = activeKey === "rejected";
+                const activeIdx = stageOrder.indexOf(
+                  activeKey as (typeof stageOrder)[number]
+                );
+                const advisorNote =
+                  language === "fa"
+                    ? trackResult.advisor_notes_fa ||
+                      trackResult.admin_note_fa ||
+                      trackResult.advisor_notes_en ||
+                      trackResult.admin_note_en
+                    : trackResult.advisor_notes_en ||
+                      trackResult.admin_note_en ||
+                      trackResult.advisor_notes_fa ||
+                      trackResult.admin_note_fa;
 
-                  <div className="grid grid-cols-2 gap-2">
-                    {stageOrder.map((st, idx) => {
-                      const currentIdx = stageOrder.indexOf(trackResult.stage);
-                      const done = idx <= currentIdx;
-                      return (
-                        <div
-                          key={st}
-                          className={`p-2 rounded-lg border text-xs flex items-center gap-1.5 ${
-                            done
-                              ? "bg-gold/10 border-gold/40 text-white"
-                              : "bg-navy-900/70 border-white/[0.08] text-white/45"
-                          }`}
-                        >
-                          {done ? (
-                            <CheckCircle2
-                              size={13}
-                              className="text-gold shrink-0"
-                            />
-                          ) : (
-                            <Clock size={13} className="shrink-0" />
-                          )}
-                          <span className="font-medium truncate">
-                            {stageLabels[st][language]}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {(trackResult.admin_note_fa || trackResult.admin_note_en) && (
-                    <div className="p-2.5 rounded-lg bg-navy-900 border border-white/[0.08] text-xs text-white/80 text-start">
-                      <span className="font-bold text-gold">
-                        {language === "fa" ? "یادداشت مشاور: " : "Note: "}
+                return (
+                  <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
+                    <div className="text-start flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs text-white/55">
+                          {trackResult.full_name} •{" "}
+                          <bdi dir="ltr" className="font-mono text-gold">
+                            {trackResult.tracking_code}
+                          </bdi>
+                        </p>
+                        <p className="text-sm font-bold text-white mt-0.5">
+                          {(language === "fa"
+                            ? trackResult.opportunity_title_fa
+                            : trackResult.opportunity_title_en) ||
+                            trackResult.opportunity_title ||
+                            ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-md border ${
+                          isRejected
+                            ? "border-red-400/40 bg-red-500/10 text-red-300"
+                            : "border-[#EAB308] bg-[#EAB308]/15 text-[#EAB308]"
+                        }`}
+                      >
+                        {stageLabels[activeKey]?.[language] || activeKey}
                       </span>
-                      {language === "fa"
-                        ? trackResult.admin_note_fa || trackResult.admin_note_en
-                        : trackResult.admin_note_en || trackResult.admin_note_fa}
                     </div>
-                  )}
-                </div>
-              )}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {stageOrder.map((st, idx) => {
+                        const done = !isRejected && activeIdx >= idx;
+                        return (
+                          <div
+                            key={st}
+                            className={`p-2 rounded-lg border text-xs flex items-center gap-1.5 transition-colors ${
+                              done
+                                ? "border-[#EAB308] bg-[#EAB308]/15 text-[#EAB308]"
+                                : "bg-navy-900/70 border-white/[0.08] text-white/45"
+                            }`}
+                          >
+                            {done ? (
+                              <CheckCircle2
+                                size={13}
+                                className="text-[#EAB308] shrink-0"
+                              />
+                            ) : (
+                              <Clock size={13} className="shrink-0" />
+                            )}
+                            <span className="font-semibold truncate">
+                              {stageLabels[st][language]}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {advisorNote && (
+                      <div className="p-3 rounded-lg bg-navy-900 border border-white/[0.08] text-xs text-white/85 text-start leading-relaxed">
+                        <span className="font-bold text-[#EAB308]">
+                          {language === "fa" ? "یادداشت مشاور: " : "Advisor Note: "}
+                        </span>
+                        {advisorNote}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -580,7 +620,7 @@ export default function OpportunitiesPage() {
                   ? "جستجوی کشور یا عنوان..."
                   : "Search country or title..."
               }
-              className="w-full h-9 bg-navy-800 border border-white/10 rounded-lg ps-9 pe-3 text-xs sm:text-sm text-white text-start outline-none focus:border-gold transition-colors"
+              className="w-full min-h-[44px] h-11 bg-navy-800 border border-white/10 rounded-lg ps-9 pe-3 text-base sm:text-sm text-white text-start outline-none focus:border-gold transition-colors"
             />
           </div>
         </div>

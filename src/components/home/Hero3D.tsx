@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteContent } from "@/context/SiteContentContext";
 import { getDictionary } from "@/dictionaries";
 
 type ModuleKey = "sarrafi" | "pos" | "lms" | "turkey";
@@ -75,7 +76,15 @@ function CountUpStat({
 
 export default function Hero3D() {
   const { language, dir } = useLanguage();
+  const { getContent } = useSiteContent();
   const t = getDictionary(language);
+  const heroTitle = getContent("hero_title", language, t.hero.title, t.hero.title);
+  const heroSubtitle = getContent(
+    "hero_subtitle",
+    language,
+    t.hero.subtitle,
+    t.hero.subtitle
+  );
   const [activeModule, setActiveModule] = useState<ModuleKey>("sarrafi");
   const [spot, setSpot] = useState({ x: 50, y: 50 });
 
@@ -258,7 +267,7 @@ export default function Hero3D() {
   };
 
   return (
-    <section className="relative min-h-[92svh] flex items-center pt-28 pb-16 md:pt-32 md:pb-24 bg-navy-900 bg-grid-architectural overflow-hidden border-b border-white/[0.06]">
+    <section className="relative min-h-[88svh] flex items-center pt-12 pb-16 md:pt-16 md:pb-24 bg-navy-900 bg-grid-architectural overflow-hidden border-b border-white/[0.06]">
       {/* Animated SVG Architectural Hairline Light Beams */}
       <svg
         aria-hidden="true"
@@ -324,11 +333,11 @@ export default function Hero3D() {
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white mb-5">
-              {t.hero.title}
+              {heroTitle}
             </h1>
 
             <p className="text-base sm:text-lg text-white/65 mb-8 max-w-xl">
-              {t.hero.subtitle}
+              {heroSubtitle}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 w-full sm:w-auto justify-center lg:justify-start">
