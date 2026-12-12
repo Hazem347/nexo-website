@@ -48,7 +48,7 @@ def clean_env(name: str, default: str = "") -> str:
 def normalize_channel(raw: str) -> str:
     """Normalize a channel username or URL into a clean Telegram handle."""
     cleaned = raw.strip()
-    cleaned = re.sub(r"^https?://(t\.me|telegram\.me)/(s/)?", "", cleaned)
+    cleaned = re.sub(r"^https?://(t\.me|telegram\.me)/(s/)?", "", cleaned, flags=re.IGNORECASE)
     cleaned = cleaned.lstrip("@").strip("/")
     return cleaned
 
@@ -113,16 +113,20 @@ def scrape_telegram_channel(
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-        )
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
     }
     resp = client.get(url, headers=headers, timeout=25.0, follow_redirects=True)
+    print(f"GET {url} -> HTTP {resp.status_code}", flush=True)
     resp.raise_for_status()
 
     soup = BeautifulSoup(resp.text, "html.parser")
-    widgets = soup.select(".tgme_widget_message")
+    wraps = soup.select(".tgme_widget_message_wrap")
+    widgets = soup.select(".tgme_widget_message[data-post]")
     print(
-        f"GET {url} -> HTTP {resp.status_code} | "
-        f".tgme_widget_message blocks: {len(widgets)}"
+        f"Parsed {len(wraps)} .tgme_widget_message_wrap and "
+        f"{len(widgets)} .tgme_widget_message[data-post] blocks before filtering.",
+        flush=True,
     )
     messages: list[dict[str, Any]] = []
 
@@ -224,7 +228,6 @@ def extract_with_gemini(
         ],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": 0.2,
         },
     }
 
@@ -237,16 +240,23 @@ def extract_with_gemini(
         json=payload,
         timeout=35.0,
     )
-    if resp.is_error:
+    if resp.status_code != 200:
         print(
-            f"[ERROR] Gemini HTTP {resp.status_code}: {resp.text}",
+            f"[ERROR] Gemini HTTP {resp.status_code} for {post['slug']}: {resp.text}",
             file=sys.stderr,
+            flush=True,
         )
-    resp.raise_for_status()
+        resp.raise_for_status()
+
     data = resp.json()
 
     candidates = data.get("candidates") or []
     if not candidates:
+        print(
+            f"[WARN] Gemini returned no candidates for {post['slug']}: {resp.text}",
+            file=sys.stderr,
+            flush=True,
+        )
         return None
 
     parts = candidates[0].get("content", {}).get("parts") or []
@@ -257,7 +267,16 @@ def extract_with_gemini(
     if not raw_json:
         return None
 
-    parsed = json.loads(raw_json)
+    try:
+        parsed = json.loads(raw_json)
+    except json.JSONDecodeError as exc:
+        print(
+            f"[ERROR] Invalid JSON from Gemini for {post['slug']}: {exc}\nRaw: {raw_json}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return None
+
     if not isinstance(parsed, dict) or not parsed.get("is_opportunity"):
         return None
 
@@ -322,8 +341,9 @@ def insert_opportunity(
 def main() -> int:
     load_environment()
 
-    raw_channels = clean_env("TELEGRAM_CHANNELS", "scholarships4af")
+    raw_channels = clean_env("TELEGRAM_CHANNELS", "Scholarships4Af") or "Scholarships4Af"
     channels = [normalize_channel(ch) for ch in raw_channels.split(",") if ch.strip()]
+    channels = [ch for ch in channels if ch] or ["Scholarships4Af"]
 
     gemini_key = clean_env("GEMINI_API_KEY")
     supabase_url = clean_env("SUPABASE_URL") or clean_env("NEXT_PUBLIC_SUPABASE_URL")
