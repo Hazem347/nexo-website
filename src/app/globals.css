@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-900: #050B14;
+  --color-navy-800: #0A1324;
+  --color-navy-700: #0F1B33;
+  --color-navy-600: #162644;
+  --color-navy: #1A365D;
+
+  --color-gold-600: #B89427;
+  --color-gold-500: #D4AF37;
+  --color-gold-400: #E5C158;
+  --color-gold: #D4AF37;
+
+  --color-background: var(--color-navy-900);
+  --color-foreground: #F8FAFC;
+
+  --font-sans: var(--font-outfit), var(--font-vazirmatn), sans-serif;
+}
+
+:root {
+  --background: var(--color-navy-900);
+  --foreground: #F8FAFC;
+  --hairline: rgba(248, 250, 252, 0.08);
+  --hairline-gold: rgba(212, 175, 55, 0.28);
+}
+
+html,
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  overflow-x: hidden;
+  max-width: 100vw;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Persian / Afghan Dari RTL Typography Perfection */
+[dir="rtl"] {
+  font-family: var(--font-vazirmatn), var(--font-outfit), sans-serif;
+  font-feature-settings: "ss01", "tnum";
+}
+
+[dir="rtl"] * {
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4 {
+  line-height: 1.38;
+}
+
+[dir="rtl"] p,
+[dir="rtl"] li {
+  line-height: 1.85;
+}
+
+[dir="rtl"] bdi[dir="ltr"] {
+  unicode-bidi: isolate;
+  font-family: var(--font-outfit), var(--font-vazirmatn), sans-serif;
+}
+
+/* Architectural hairline surfaces */
+@utility glass {
+  background: rgba(10, 19, 36, 0.72);
+  border: 1px solid rgba(248, 250, 252, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+@utility glass-gold {
+  background: rgba(10, 19, 36, 0.88);
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  backdrop-filter: blur(8px);
+}
+
+@utility bg-grid-architectural {
+  background-image:
+    linear-gradient(to right, rgba(248, 250, 252, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 250, 252, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@utility tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus-visible indicator */
+:focus-visible {
+  outline: 2px solid #D4AF37;
+  outline-offset: 2px;
+}
