@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Megaphone, Plus, Save, Loader2, X } from "lucide-react";
 import { SiteContentRow, supabase } from "@/lib/supabase";
 import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
+import { fa } from "@/dictionaries/fa";
+import { en } from "@/dictionaries/en";
 
 interface ContentTabProps {
   rows: SiteContentRow[];
@@ -11,18 +13,64 @@ interface ContentTabProps {
   onToast?: (msg: string) => void;
 }
 
-const DEFAULT_KEYS: { key: string; section: string; label: string }[] = [
-  { key: "hero_title", section: "Hero & Headlines", label: "Hero Headline" },
-  { key: "hero_subtitle", section: "Hero & Headlines", label: "Hero Subtitle" },
+const DEFAULT_KEYS: {
+  key: string;
+  section: string;
+  label: string;
+  defaultFa: string;
+  defaultEn: string;
+}[] = [
+  {
+    key: "hero_title",
+    section: "Hero & Headlines",
+    label: "Hero Headline",
+    defaultFa: fa.hero.title,
+    defaultEn: en.hero.title,
+  },
+  {
+    key: "hero_subtitle",
+    section: "Hero & Headlines",
+    label: "Hero Subtitle",
+    defaultFa: fa.hero.subtitle,
+    defaultEn: en.hero.subtitle,
+  },
   {
     key: "contact_whatsapp",
     section: "Contact & WhatsApp",
     label: "WhatsApp Number",
+    defaultFa: "+92 329 033 5528",
+    defaultEn: "+92 329 033 5528",
   },
-  { key: "contact_email", section: "Contact & WhatsApp", label: "Contact Email" },
+  {
+    key: "contact_email",
+    section: "Contact & WhatsApp",
+    label: "Contact Email",
+    defaultFa: "nexoservices.info@gmail.com",
+    defaultEn: "nexoservices.info@gmail.com",
+  },
 ];
 
+const DEFAULT_META: Record<string, { section: string; label: string }> = {
+  ...Object.fromEntries(
+    DEFAULT_KEYS.map((d) => [d.key, { section: d.section, label: d.label }])
+  ),
+  announcement_text: { section: "Announcement", label: "Announcement Text" },
+  announcement_active: {
+    section: "Announcement",
+    label: "Announcement Active",
+  },
+  announcement_link: { section: "Announcement", label: "Announcement Link" },
+};
+
 const LTR_ONLY_KEYS = new Set(["contact_whatsapp", "contact_email"]);
+const HIDDEN_KEYS = new Set([
+  "announcement_text",
+  "announcement_active",
+  "announcement_link",
+  "announcement_banner",
+  "hero_headline",
+  "hero_subheadline",
+]);
 
 export default function ContentTab({
   rows,
@@ -42,21 +90,34 @@ export default function ContentTab({
     for (const def of DEFAULT_KEYS) {
       map[def.key] = {
         key: def.key,
+        label: def.label,
         section: def.section,
-        value_fa: "",
-        value_en: "",
+        value_fa: def.defaultFa,
+        value_en: def.defaultEn,
         is_active: true,
       };
     }
-    map["announcement_banner"] = {
-      key: "announcement_banner",
+    map["announcement_text"] = {
+      key: "announcement_text",
+      label: "Announcement Text",
       section: "Announcement",
-      value_fa: "",
-      value_en: "",
-      is_active: false,
+      value_fa:
+        "ثبت‌نام بورسیه‌های ترکیه و مشاوره سیستم‌های دیجیتال نکسو فعال است.",
+      value_en:
+        "Turkey University Admissions & NEXO Digital Systems Advisory are open.",
+      is_active: true,
+    };
+    map["announcement_active"] = {
+      key: "announcement_active",
+      label: "Announcement Active",
+      section: "Announcement",
+      value_fa: "true",
+      value_en: "true",
+      is_active: true,
     };
     map["announcement_link"] = {
       key: "announcement_link",
+      label: "Announcement Link",
       section: "Announcement",
       value_fa: "/opportunities",
       value_en: "/opportunities",
@@ -64,8 +125,27 @@ export default function ContentTab({
     };
 
     for (const r of rows) {
-      map[r.key] = { ...r };
+      const existing = map[r.key];
+      map[r.key] = {
+        ...existing,
+        ...r,
+        label: r.label || existing?.label || DEFAULT_META[r.key]?.label || r.key,
+        section:
+          r.section ||
+          existing?.section ||
+          DEFAULT_META[r.key]?.section ||
+          "Custom",
+        value_fa:
+          r.value_fa && r.value_fa.trim() !== ""
+            ? r.value_fa
+            : existing?.value_fa ?? "",
+        value_en:
+          r.value_en && r.value_en.trim() !== ""
+            ? r.value_en
+            : existing?.value_en ?? "",
+      };
     }
+
     setDrafts(map);
   }, [rows]);
 
@@ -77,10 +157,27 @@ export default function ContentTab({
     setDrafts((prev) => ({
       ...prev,
       [key]: {
-        ...(prev[key] || { key, value_fa: "", value_en: "", is_active: true }),
+        ...(prev[key] || {
+          key,
+          label: DEFAULT_META[key]?.label || key,
+          value_fa: "",
+          value_en: "",
+          is_active: true,
+        }),
         [field]: val,
       },
     }));
+  };
+
+  const syncReturnedRows = (returned: SiteContentRow[] | null) => {
+    if (!returned || returned.length === 0) return;
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const r of returned) {
+        if (r.key) next[r.key] = r;
+      }
+      return next;
+    });
   };
 
   const saveKey = async (key: string) => {
@@ -88,18 +185,36 @@ export default function ContentTab({
     setSavingKey(key);
     try {
       const row = drafts[key];
-      await supabase.from("site_content").upsert(
-        {
-          key: row.key,
-          section: row.section || "Custom",
-          value_fa: row.value_fa || "",
-          value_en: row.value_en || "",
-          is_active: row.is_active,
-        },
-        { onConflict: "key" }
-      );
+      const { data, error } = await supabase
+        .from("site_content")
+        .upsert(
+          [
+            {
+              key: row.key,
+              label: row.label || DEFAULT_META[row.key]?.label || row.key,
+              section:
+                row.section || DEFAULT_META[row.key]?.section || "Custom",
+              value_fa: row.value_fa ?? "",
+              value_en: row.value_en ?? "",
+              is_active: row.is_active ?? true,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: "key" }
+        )
+        .select();
+
+      if (error) {
+        onToast?.(`Error: ${error.message}`);
+        return;
+      }
+
+      syncReturnedRows(data as SiteContentRow[] | null);
       await onRefresh();
       onToast?.(`Saved "${key}".`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save content";
+      onToast?.(`Error: ${msg}`);
     } finally {
       setSavingKey(null);
     }
@@ -107,31 +222,71 @@ export default function ContentTab({
 
   const saveAnnouncement = async () => {
     if (!supabase) return;
-    setSavingKey("announcement_banner");
+    setSavingKey("announcement");
     try {
-      const b = drafts["announcement_banner"];
-      const l = drafts["announcement_link"];
-      await supabase.from("site_content").upsert(
-        [
-          {
-            key: "announcement_banner",
-            section: "Announcement",
-            value_fa: b?.value_fa || "",
-            value_en: b?.value_en || "",
-            is_active: Boolean(b?.is_active),
-          },
-          {
-            key: "announcement_link",
-            section: "Announcement",
-            value_fa: l?.value_fa || "/opportunities",
-            value_en: l?.value_en || "/opportunities",
-            is_active: true,
-          },
-        ],
-        { onConflict: "key" }
-      );
+      const textRow = drafts["announcement_text"];
+      const activeRow = drafts["announcement_active"];
+      const linkRow = drafts["announcement_link"];
+
+      const isActive =
+        Boolean(activeRow?.is_active) &&
+        activeRow?.value_en !== "false" &&
+        activeRow?.value_fa !== "false";
+
+      const linkVal = (
+        linkRow?.value_en ||
+        linkRow?.value_fa ||
+        "/opportunities"
+      ).trim();
+      const now = new Date().toISOString();
+
+      const payload = [
+        {
+          key: "announcement_text",
+          label: textRow?.label || "Announcement Text",
+          section: "Announcement",
+          value_fa: textRow?.value_fa ?? "",
+          value_en: textRow?.value_en ?? "",
+          is_active: isActive,
+          updated_at: now,
+        },
+        {
+          key: "announcement_active",
+          label: activeRow?.label || "Announcement Active",
+          section: "Announcement",
+          value_fa: isActive ? "true" : "false",
+          value_en: isActive ? "true" : "false",
+          is_active: isActive,
+          updated_at: now,
+        },
+        {
+          key: "announcement_link",
+          label: linkRow?.label || "Announcement Link",
+          section: "Announcement",
+          value_fa: linkVal,
+          value_en: linkVal,
+          is_active: true,
+          updated_at: now,
+        },
+      ];
+
+      const { data, error } = await supabase
+        .from("site_content")
+        .upsert(payload, { onConflict: "key" })
+        .select();
+
+      if (error) {
+        onToast?.(`Error: ${error.message}`);
+        return;
+      }
+
+      syncReturnedRows(data as SiteContentRow[] | null);
       await onRefresh();
-      onToast?.("Announcement banner updated.");
+      onToast?.("Announcement banner saved.");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to save announcement";
+      onToast?.(`Error: ${msg}`);
     } finally {
       setSavingKey(null);
     }
@@ -142,34 +297,63 @@ export default function ContentTab({
     if (!supabase || !newKey.trim()) return;
     setSavingKey("new");
     try {
-      await supabase.from("site_content").upsert(
-        {
-          key: newKey.trim().toLowerCase().replace(/\s+/g, "_"),
-          section: newSection.trim() || "Custom",
-          value_fa: newFa,
-          value_en: newEn,
-          is_active: true,
-        },
-        { onConflict: "key" }
-      );
+      const cleanKey = newKey.trim().toLowerCase().replace(/\s+/g, "_");
+      const { data, error } = await supabase
+        .from("site_content")
+        .upsert(
+          [
+            {
+              key: cleanKey,
+              label: cleanKey,
+              section: newSection.trim() || "Custom",
+              value_fa: newFa,
+              value_en: newEn,
+              is_active: true,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: "key" }
+        )
+        .select();
+
+      if (error) {
+        onToast?.(`Error: ${error.message}`);
+        return;
+      }
+
+      syncReturnedRows(data as SiteContentRow[] | null);
       await onRefresh();
-      onToast?.("Custom content key created.");
+      onToast?.(`Created "${cleanKey}".`);
       setNewKey("");
       setNewFa("");
       setNewEn("");
       setAddOpen(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to create key";
+      onToast?.(`Error: ${msg}`);
     } finally {
       setSavingKey(null);
     }
   };
 
-  const banner = drafts["announcement_banner"] || {
-    key: "announcement_banner",
+  const textDraft = drafts["announcement_text"] || {
+    key: "announcement_text",
     value_fa: "",
     value_en: "",
-    is_active: false,
+    is_active: true,
   };
-  const linkRow = drafts["announcement_link"] || {
+  const activeDraft = drafts["announcement_active"] || {
+    key: "announcement_active",
+    value_fa: "true",
+    value_en: "true",
+    is_active: true,
+  };
+  const isAnnouncementActive =
+    Boolean(activeDraft.is_active) &&
+    activeDraft.value_en !== "false" &&
+    activeDraft.value_fa !== "false";
+
+  const linkDraft = drafts["announcement_link"] || {
     key: "announcement_link",
     value_fa: "/opportunities",
     value_en: "/opportunities",
@@ -177,7 +361,7 @@ export default function ContentTab({
   };
 
   const editableKeys = Object.values(drafts).filter(
-    (r) => r.key !== "announcement_banner" && r.key !== "announcement_link"
+    (r) => !HIDDEN_KEYS.has(r.key)
   );
 
   return (
@@ -200,13 +384,26 @@ export default function ContentTab({
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer">
             <input
               type="checkbox"
-              checked={Boolean(banner.is_active)}
-              onChange={(e) =>
-                updateField("announcement_banner", "is_active", e.target.checked)
-              }
+              checked={isAnnouncementActive}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setDrafts((prev) => ({
+                  ...prev,
+                  announcement_active: {
+                    ...(prev["announcement_active"] || {
+                      key: "announcement_active",
+                      label: "Announcement Active",
+                      section: "Announcement",
+                    }),
+                    is_active: checked,
+                    value_fa: checked ? "true" : "false",
+                    value_en: checked ? "true" : "false",
+                  },
+                }));
+              }}
               className="accent-[#EAB308] w-4 h-4"
             />
-            <span>{banner.is_active ? "Active (Visible)" : "Hidden"}</span>
+            <span>{isAnnouncementActive ? "Active (Visible)" : "Hidden"}</span>
           </label>
         </div>
 
@@ -218,9 +415,9 @@ export default function ContentTab({
             <AutoResizeTextarea
               dir="rtl"
               className="min-h-[68px]"
-              value={banner.value_fa || ""}
+              value={textDraft.value_fa || ""}
               onChange={(e) =>
-                updateField("announcement_banner", "value_fa", e.target.value)
+                updateField("announcement_text", "value_fa", e.target.value)
               }
               placeholder="ثبت‌نام بورسیه‌های ترکیه آغاز شد..."
             />
@@ -232,9 +429,9 @@ export default function ContentTab({
             <AutoResizeTextarea
               dir="ltr"
               className="min-h-[68px]"
-              value={banner.value_en || ""}
+              value={textDraft.value_en || ""}
               onChange={(e) =>
-                updateField("announcement_banner", "value_en", e.target.value)
+                updateField("announcement_text", "value_en", e.target.value)
               }
               placeholder="Turkey 2027 admissions are now open..."
             />
@@ -242,15 +439,15 @@ export default function ContentTab({
         </div>
 
         {/* Live Preview Strip */}
-        {(banner.value_fa || banner.value_en) && (
+        {(textDraft.value_fa || textDraft.value_en) && (
           <div className="space-y-2">
             <p className="text-[11px] text-white/50">Live Banner Preview</p>
             <div className="rounded-lg overflow-hidden border border-[#EAB308]/40 bg-[#EAB308] text-[#060D1A] px-4 py-2 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <span dir="rtl" className="truncate">
-                {banner.value_fa || "—"}
+                {textDraft.value_fa || "—"}
               </span>
               <span dir="ltr" className="truncate opacity-80">
-                {banner.value_en || "—"}
+                {textDraft.value_en || "—"}
               </span>
             </div>
           </div>
@@ -263,7 +460,7 @@ export default function ContentTab({
             </label>
             <input
               dir="ltr"
-              value={linkRow.value_en || ""}
+              value={linkDraft.value_en || ""}
               onChange={(e) => {
                 updateField("announcement_link", "value_en", e.target.value);
                 updateField("announcement_link", "value_fa", e.target.value);
@@ -275,11 +472,11 @@ export default function ContentTab({
 
           <button
             type="button"
-            disabled={savingKey === "announcement_banner"}
+            disabled={savingKey === "announcement"}
             onClick={() => void saveAnnouncement()}
             className="h-11 px-5 rounded-xl bg-[#EAB308] text-[#060D1A] font-bold text-sm hover:bg-[#facc15] inline-flex items-center gap-2 cursor-pointer"
           >
-            {savingKey === "announcement_banner" ? (
+            {savingKey === "announcement" ? (
               <Loader2 size={15} className="animate-spin" />
             ) : (
               <Save size={15} />
@@ -318,7 +515,10 @@ export default function ContentTab({
                     {row.section || "General"}
                   </span>
                   <p className="text-sm font-mono text-white font-bold">
-                    {row.key}
+                    {row.label || row.key}{" "}
+                    <span className="text-xs font-normal text-white/45">
+                      ({row.key})
+                    </span>
                   </p>
                 </div>
                 <button

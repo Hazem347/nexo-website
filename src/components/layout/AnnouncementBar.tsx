@@ -6,29 +6,52 @@ import { X, Megaphone, ArrowUpRight, ArrowUpLeft } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useSiteContent } from "@/context/SiteContentContext";
 
+const DEFAULT_ANNOUNCEMENT_FA =
+  "ثبت‌نام بورسیه‌های ترکیه و مشاوره سیستم‌های دیجیتال نکسو فعال است.";
+const DEFAULT_ANNOUNCEMENT_EN =
+  "Turkey University Admissions & NEXO Digital Systems Advisory are open.";
+
 export default function AnnouncementBar() {
   const { language, dir } = useLanguage();
   const { contentMap } = useSiteContent();
   const [dismissed, setDismissed] = useState(false);
 
-  const banner = contentMap["announcement_banner"];
-  const linkRow = contentMap["announcement_link"];
-
-  if (dismissed || !banner || !banner.is_active) {
+  if (dismissed) {
     return null;
   }
 
-  const text =
-    language === "fa"
-      ? banner.value_fa || banner.value_en
-      : banner.value_en || banner.value_fa;
+  const activeRow = contentMap["announcement_active"];
+  const textRow =
+    contentMap["announcement_text"] || contentMap["announcement_banner"];
+  const linkRow = contentMap["announcement_link"];
 
-  if (!text || !text.trim()) return null;
+  // Default to showing unless announcement_active is explicitly 'false' or is_active === false
+  const explicitlyDisabled =
+    (activeRow &&
+      (activeRow.is_active === false ||
+        activeRow.value_en === "false" ||
+        activeRow.value_fa === "false")) ||
+    (!activeRow && textRow && textRow.is_active === false);
+
+  if (explicitlyDisabled) {
+    return null;
+  }
+
+  const rawText =
+    language === "fa"
+      ? textRow?.value_fa?.trim() || textRow?.value_en?.trim()
+      : textRow?.value_en?.trim() || textRow?.value_fa?.trim();
+
+  const text =
+    rawText ||
+    (language === "fa" ? DEFAULT_ANNOUNCEMENT_FA : DEFAULT_ANNOUNCEMENT_EN);
 
   const href =
-    (language === "fa" ? linkRow?.value_fa : linkRow?.value_en) ||
-    linkRow?.value_en ||
-    linkRow?.value_fa ||
+    (language === "fa"
+      ? linkRow?.value_fa?.trim()
+      : linkRow?.value_en?.trim()) ||
+    linkRow?.value_en?.trim() ||
+    linkRow?.value_fa?.trim() ||
     "/opportunities";
 
   const isExternal = href.startsWith("http");

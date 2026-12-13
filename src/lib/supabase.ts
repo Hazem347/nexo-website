@@ -125,6 +125,7 @@ export interface PortfolioProject {
 export interface SiteContentRow {
   id?: string;
   key: string;
+  label?: string | null;
   section?: string | null;
   value_fa: string | null;
   value_en: string | null;

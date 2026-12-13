@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { supabase, isSupabaseConfigured, SiteContentRow } from "@/lib/supabase";
 import { Language } from "@/context/LanguageContext";
 
@@ -26,6 +27,7 @@ export function SiteContentProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const [contentMap, setContentMap] = useState<Record<string, SiteContentRow>>(
     {}
   );
@@ -50,7 +52,7 @@ export function SiteContentProvider({
 
   useEffect(() => {
     void loadContent();
-  }, []);
+  }, [pathname]);
 
   const getContent = (
     key: string,

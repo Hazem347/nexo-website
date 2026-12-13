@@ -5,12 +5,28 @@ import Link from "next/link";
 import Image from "next/image";
 import { MessageCircle, Mail, MapPin, Globe } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteContent } from "@/context/SiteContentContext";
 import { getDictionary } from "@/dictionaries";
 
 export default function Footer() {
   const { language } = useLanguage();
+  const { getContent } = useSiteContent();
   const t = getDictionary(language);
   const currentYear = new Date().getFullYear();
+
+  const whatsappDisplay = getContent(
+    "contact_whatsapp",
+    language,
+    "+92 329 033 5528",
+    "+92 329 033 5528"
+  );
+  const whatsappClean = whatsappDisplay.replace(/[^\d]/g, "") || "923290335528";
+  const emailDisplay = getContent(
+    "contact_email",
+    language,
+    "nexoservices.info@gmail.com",
+    "nexoservices.info@gmail.com"
+  );
 
   return (
     <footer className="bg-navy-900 border-t border-white/[0.08] pt-14 md:pt-20 pb-8 md:pb-10">
@@ -112,22 +128,22 @@ export default function Footer() {
               <li className="flex items-start gap-3 text-white/70">
                 <MessageCircle size={18} className="text-gold shrink-0 mt-0.5" />
                 <a
-                  href="https://wa.me/923290335528"
+                  href={`https://wa.me/${whatsappClean}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   dir="ltr"
                   className="hover:text-gold transition-colors font-mono tabular-nums"
                 >
-                  +92 329 033 5528
+                  {whatsappDisplay}
                 </a>
               </li>
               <li className="flex items-center gap-3 text-white/70">
                 <Mail size={18} className="text-gold shrink-0" />
                 <a
-                  href="mailto:nexoservices.info@gmail.com"
+                  href={`mailto:${emailDisplay}`}
                   className="hover:text-gold transition-colors break-all"
                 >
-                  nexoservices.info@gmail.com
+                  {emailDisplay}
                 </a>
               </li>
               <li className="flex items-start gap-3 text-white/60">
